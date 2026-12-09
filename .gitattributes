@@ -1,0 +1,4 @@
+# Executable entry points must stay LF. CRLF breaks their shebangs.
+*.sh text eol=lf
+*.tmux text eol=lf
+scripts/explain text eol=lf

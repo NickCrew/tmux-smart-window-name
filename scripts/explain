@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+usage() {
+	printf 'Usage: explain [-t TARGET]\n'
+}
+
+die() {
+	printf 'tmux-smart-window-name: %s\n' "$*" >&2
+	exit 1
+}
+
+TARGET=""
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+	-t)
+		[ "$#" -ge 2 ] || die '-t requires a tmux target'
+		TARGET="$2"
+		shift 2
+		;;
+	-h | --help)
+		usage
+		exit 0
+		;;
+	*) die "unknown argument: $1" ;;
+	esac
+done
+
+if [ -z "$TARGET" ]; then
+	TARGET="$(tmux display-message -p '#{pane_id}' 2>/dev/null)" ||
+		die 'unable to resolve the current pane'
+fi
+
+[[ "$TARGET" =~ ^%[0-9]+$ ]] || die '-t requires an exact pane ID such as %12'
+tmux list-panes -a -F '#{pane_id}' | grep -Fxq -- "$TARGET" ||
+	die "pane does not exist: $TARGET"
+
+display() {
+	tmux display-message -p -t "$TARGET" "$1"
+}
+
+window_option() {
+	tmux show-option -wAv -t "$TARGET" "$1"
+}
+
+[ -n "$(tmux show-option -gqv @smart_window_name 2>/dev/null)" ] ||
+	die 'plugin is not loaded'
+
+printf 'window: %s\n' "$(display '#{session_name}:#{window_index}')"
+printf 'pane: %s\n' "$(display '#{pane_id}')"
+printf 'title: %s\n' "$(display '#{pane_title}')"
+printf 'command: %s\n' "$(display '#{pane_current_command}')"
+printf 'path: %s\n' "$(display '#{pane_current_path}')"
+printf 'result: %s\n' "$(display '#{E:@smart_window_name}')"
+printf 'automatic-rename: %s\n' "$(window_option automatic-rename)"
